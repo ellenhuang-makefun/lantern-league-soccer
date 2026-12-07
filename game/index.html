@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern League Soccer</title>
+<style>
+  html, body { margin: 0; min-height: 100%; background: #0d0a24; }
+  body { display: grid; place-items: center; min-height: 100vh; font-family: system-ui, sans-serif; }
+  canvas {
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: auto;
+    display: block;
+    box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55);
+    cursor: crosshair;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="1280" height="720" aria-label="Lantern League soccer game"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
