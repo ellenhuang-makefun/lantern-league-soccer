@@ -27,6 +27,10 @@ function playerActions() {
   const player = state.players[state.selected];
   const ownsBall = state.ball.owner === player;
   if (input.take('q')) switchPlayer(state);
+  if (input.take('t')) {
+    state.tactics = (state.tactics + 1) % 3;
+    state.message = `Tactics: ${['Defend, sit in and counter', 'Balanced shape', 'Attack, push the line up'][state.tactics]}.`;
+  }
   if (input.take('p')) state.paused = !state.paused;
   if (input.take('m')) {
     setMuted(!isMuted());
@@ -70,7 +74,7 @@ function frame(now) {
   accumulator += Math.min(0.1, (now - last) / 1000);
   last = now;
   playerActions();
-  while (accumulator >= STEP) {
+  while (!shot && accumulator >= STEP) {
     stepMatch(state, input.axis(), STEP);
     accumulator -= STEP;
   }

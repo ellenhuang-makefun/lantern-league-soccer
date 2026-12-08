@@ -89,6 +89,11 @@ function pitch(ctx) {
 }
 
 function drawPlayer(ctx, state, p, isSelected) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate((p.dive || 0) * 0.85);
+  ctx.scale(1.24, 1.24);
+  ctx.translate(-p.x, -p.y);
   const kit = TEAMS[p.team];
   const run = clamp(p.speedNow / 260, 0, 1);
   const bob = Math.abs(Math.sin(p.phase)) * 2.2 * run;
@@ -137,6 +142,7 @@ function drawPlayer(ctx, state, p, isSelected) {
     ctx.fillStyle = '#ffe45e'; ctx.font = 'bold 13px system-ui, sans-serif';
     ctx.fillText('* *', p.x, p.y - 46 - bob);
   }
+  ctx.restore();
 }
 function drawBall(ctx, state) {
   const b = state.ball;
@@ -214,7 +220,21 @@ function hud(ctx, state) {
   ctx.fillText(state.message, 640, 684);
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'right';
-  ctx.fillText('Space pass · E through/slide · hold mouse shoot · Q switch', 1172, 642);
+  ctx.fillText('Space pass · E through/slide · hold mouse shoot · Q switch · T tactics', 1172, 642);
+  // Tactics, possession and the momentum swing, top right.
+  const totalPoss = Math.max(1, state.possession[0] + state.possession[1]);
+  const possPct = Math.round(state.possession[0] / totalPoss * 100);
+  ctx.fillStyle = 'rgba(10,10,28,0.78)';
+  roundRect(ctx, 976, 52, 212, 54, 12); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+  ctx.font = '700 13px system-ui, sans-serif';
+  ctx.fillText(`Tactics: ${['Defend', 'Balanced', 'Attack'][state.tactics]}`, 990, 70);
+  ctx.fillText(`Possession ${possPct}% - ${100 - possPct}%`, 990, 90);
+  ctx.fillStyle = 'rgba(255,255,255,0.25)';
+  roundRect(ctx, 1096, 64, 78, 7, 3); ctx.fill();
+  ctx.fillStyle = state.momentum >= 0 ? TEAMS[0].shirt : TEAMS[1].shirt;
+  const mw = Math.abs(state.momentum) * 39;
+  roundRect(ctx, state.momentum >= 0 ? 1135 : 1135 - mw, 64, mw, 7, 3); ctx.fill();
 }
 function overlay(ctx, state) {
   if (state.mode === 'menu') {
@@ -236,7 +256,7 @@ function overlay(ctx, state) {
     ctx.fillStyle = '#ffffff'; ctx.font = '600 19px system-ui, sans-serif';
     ctx.fillText('WASD / arrows — move        Shift — sprint', 640, 412);
     ctx.fillText('Space — pass        E — through ball / slide', 640, 446);
-    ctx.fillText('Mouse aim, hold + release — shoot        Q — switch', 640, 480);
+    ctx.fillText('Mouse aim, hold + release — shoot        Q — switch, T — tactics', 640, 480);
     ctx.fillStyle = '#7ee787'; ctx.font = '900 30px system-ui, sans-serif';
     ctx.fillText('Press ENTER to kick off', 640, 562);
     ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = '600 16px system-ui, sans-serif';

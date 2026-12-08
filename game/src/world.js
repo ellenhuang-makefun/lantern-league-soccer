@@ -16,7 +16,7 @@ export function makePlayer(team, slot, index) {
   return {
     team, role: slot.role, number: slot.number, index,
     x, y, vx: 0, vy: 0, homeX: x, homeY: y,
-    face: dir, faceY: 0, stamina: 100, tackleCd: 0, stun: 0,
+    face: dir, faceY: 0, stamina: 100, tackleCd: 0, stun: 0, dive: 0,
     skin: SKIN[(index + team * 3) % SKIN.length],
     hair: HAIR[(index * 2 + team) % HAIR.length],
     phase: rng() * 6.28, speedNow: 0,
@@ -32,6 +32,7 @@ export function makeMatch() {
     selected: 5, difficulty: 1, message: 'Shape the move. Pick the corner.',
     banner: '', bannerT: 0, excitement: 0.25, confetti: [],
     stats: { shots: [0, 0], passes: [0, 0], tackles: [0, 0] },
+    possession: [0, 0], tactics: 1, momentum: 0,
     charge: 0, charging: false, aiThink: 0, restartT: 0, kickoffTeam: 0,
     lastScorer: -1, paused: false,
   };
@@ -50,6 +51,7 @@ export function resetPositions(state, kickoffTeam) {
 export function startMatch(state) {
   state.score = [0, 0]; state.clock = 0; state.mode = 'play'; state.paused = false;
   state.stats = { shots: [0, 0], passes: [0, 0], tackles: [0, 0] };
+  state.possession = [0, 0]; state.momentum = 0;
   for (const p of state.players) p.stamina = 100;
   resetPositions(state, 0);
   state.message = 'Kick-off. WASD to move, Space to pass, hold mouse to shoot.';
@@ -222,8 +224,9 @@ function aiPlayer(state, p, dt) {
     return;
   }
   const shift = clamp((ball.x - CX) * 0.34, -190, 190);
+  const tacticShift = p.team === 0 ? (state.tactics - 1) * 70 : 0;
   const support = myTeamBall ? dir * 55 : 0;
-  moveToward(p, clamp(p.homeX + shift + support, PITCH.left + 26, PITCH.right - 26),
+  moveToward(p, clamp(p.homeX + shift + support + tacticShift, PITCH.left + 26, PITCH.right - 26),
     clamp(p.homeY + (ball.y - CY) * 0.16, PITCH.top + 26, PITCH.bottom - 26), aiSpeed, dt);
 }
 function stepBall(state, dt) {
@@ -271,6 +274,7 @@ function stepBall(state, dt) {
     const speed = Math.hypot(ball.vx, ball.vy);
     if (dist(p, ball) < reach && ball.z < 40) {
       if (p.role === 'GK' && speed > 520 && rng() < 0.6) {
+        p.dive = ball.y < p.y ? -1 : 1;
         ball.vx *= -0.35; ball.vy += (rng() - 0.5) * 260; ball.vz = 120;
         state.message = 'Parried away by the keeper!';
         return;
@@ -302,6 +306,11 @@ export function stepMatch(state, input, dt) {
   }
   if (state.mode !== 'play' || state.paused) return;
   state.clock += dt;
+  if (state.ball.owner) {
+    state.possession[state.ball.owner.team] += dt;
+    const swing = state.ball.owner.team === 0 ? 1 : -1;
+    state.momentum = clamp(state.momentum + swing * dt * 0.22, -1, 1);
+  }
   if (state.clock >= MATCH_SECONDS && state.mode === 'play') {
     // Let a shot already flying finish before the whistle.
     if (state.ball.owner || Math.hypot(state.ball.vx, state.ball.vy) < 260) return finishMatch(state);
@@ -311,6 +320,7 @@ export function stepMatch(state, input, dt) {
   for (const p of state.players) {
     p.tackleCd = Math.max(0, p.tackleCd - dt);
     p.stun = Math.max(0, p.stun - dt);
+    p.dive *= Math.max(0, 1 - dt * 2.4);
     if (p === controlled && p.team === 0) continue;
     if (p.stun <= 0) aiPlayer(state, p, dt);
     else { p.vx *= 0.86; p.vy *= 0.86; }
@@ -362,16 +372,25 @@ export function stageScene(state, name) {
   startMatch(state);
   if (name === 'start') { state.mode = 'menu'; return; }
   if (name === 'play') {
-    state.clock = 67; state.score = [1, 1];
-    const carrier = state.players[5];
-    carrier.x = 760; carrier.y = 430; carrier.face = 0.92; carrier.faceY = -0.39;
-    state.players[6].x = 930; state.players[6].y = 300;
-    state.players[4].x = 620; state.players[4].y = 540;
-    state.players[10].x = 845; state.players[10].y = 405;
-    state.players[11].x = 1010; state.players[11].y = 520;
-    state.ball.owner = carrier; state.selected = 5;
-    state.message = 'Coral break forward. One pass from a chance.';
-    stepMatch(state, { x: 0, y: 0, sprint: false }, 0.016);
+    state.clock = 107; state.score = [2, 1]; state.tactics = 2;
+    state.possession = [58, 49]; state.momentum = 0.55;
+    const shooter = state.players[5];
+    shooter.x = 930; shooter.y = 452; shooter.face = 0.94; shooter.faceY = -0.34;
+    state.players[6].x = 1015; state.players[6].y = 286;
+    state.players[4].x = 720; state.players[4].y = 545;
+    state.players[10].x = 975; state.players[10].y = 405;
+    state.players[11].x = 1060; state.players[11].y = 520;
+    const keeper = state.players[7];
+    keeper.x = 1148; keeper.y = 352; keeper.dive = -1;
+    state.ball.owner = null;
+    state.ball.x = 1052; state.ball.y = 408; state.ball.z = 46;
+    state.ball.vx = 760; state.ball.vy = -150; state.ball.vz = 60;
+    state.ball.trail = [
+      { x: 958, y: 440, z: 4 }, { x: 982, y: 432, z: 18 },
+      { x: 1006, y: 424, z: 30 }, { x: 1030, y: 416, z: 40 },
+    ];
+    state.selected = 5;
+    state.message = 'Curled toward the far corner. The keeper stretches.';
   }
   if (name === 'goal') {
     state.clock = 97; state.score = [1, 1];
